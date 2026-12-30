@@ -1,0 +1,13 @@
+node_modules/
+.test-tmp-*/
+.manual/
+.verify/
+.smoke/
+artifacts/
+coverage/
+*.log
+*.tmp
+.env
+.env.*
+.DS_Store
+Thumbs.db

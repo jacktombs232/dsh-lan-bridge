@@ -1,0 +1,61 @@
+{
+  "name": "dsh-lan-bridge",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Pair DeepSeek Harness with Codex on the same LAN to exchange tasks, messages, and shared-folder files, with a Settings page switch.",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "icon.svg",
+  "bin": {
+    "dsh-lan-bridge": "./bin/lan-bridge.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./mcp": "./lib/mcp.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "bin",
+    "lib",
+    "locale",
+    "docs",
+    "examples",
+    "test",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.9",
+    "dsh": "^0.4.0-rc.2"
+  },
+  "scripts": {
+    "test": "node test/bridge.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "codex",
+    "mcp",
+    "lan"
+  ],
+  "license": "MIT"
+}

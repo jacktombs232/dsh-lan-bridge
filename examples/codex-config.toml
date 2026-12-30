@@ -1,0 +1,12 @@
+# Add to ~/.codex/config.toml (%USERPROFILE%\.codex\config.toml on Windows).
+# Replace the paths with the absolute paths on the Codex computer.
+# Generate exact, quoted paths with: node bin/lan-bridge.js codex-snippet
+
+[mcp_servers.lan_bridge]
+command = "node"
+args = [
+  "/absolute/path/to/dsh-lan-bridge/bin/lan-bridge.js",
+  "mcp",
+  "--config",
+  "/absolute/path/to/.dsh-lan-bridge/config.json",
+]

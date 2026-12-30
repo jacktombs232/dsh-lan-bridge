@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Codex LAN bridge",
+    "description": "Pair this DeepSeek Harness computer with a ChatGPT Codex computer on the same LAN to exchange tasks, messages, and files through dedicated shared folders. Adds four lan_bridge_* tools, a Settings → Codex LAN bridge page with an on/off switch, and TCP 8787 plus UDP discovery by default. Pairing uses a one-time code. Remote work is never pre-authorized, only explicitly published shared-folder files are exposed, and LAN HTTP is intended for trusted networks. Turning the switch or plugin off stops the server and removes its tools; while switched off, the Settings page stays available to turn it back on."
+  }
+}

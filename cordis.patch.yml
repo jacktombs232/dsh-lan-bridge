@@ -1,0 +1,4 @@
+- insert:
+    - id: lan-bridge
+      name: dsh-lan-bridge
+      config: {}

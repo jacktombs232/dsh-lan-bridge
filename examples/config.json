@@ -1,0 +1,9 @@
+{
+  "name": "study-codex-b",
+  "port": 8787,
+  "discovery": true,
+  "enabled": true,
+  "discoveryPort": 8787,
+  "broadcastIntervalMs": 3000,
+  "maxFileBytes": 104857600
+}
