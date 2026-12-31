@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dsh-lan-bridge",
+  "version": "0.4.0",
+  "description": "Connect Codex and DeepSeek Harness to exchange messages, tasks, results and explicitly shared files on a local network.",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "deepseek-harness",
+    "mcp",
+    "lan",
+    "agent-collaboration"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DSH ↔ Codex 局域网桥",
+        "shortDescription": "双向派任务、执行并回传结果",
+        "longDescription": "在本地连接 DeepSeek Harness 与 Codex。支持配对、双向消息、任务状态、结果回传和共享文件。Codex 自动接单需本机启用并指定允许的节点、工作目录和 sandbox。需要本机 Node.js 与 Codex CLI。",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "logo": "./assets/codex-bridge-market.png",
+        "composerIcon": "./assets/codex-bridge-market.png",
+        "defaultPrompt": "检查与 DeepSeek Harness 的连接，并显示待处理任务。"
+      },
+      "onboardingSkill": "./skills/lan-bridge/SKILL.md"
+    }
+  }
+}

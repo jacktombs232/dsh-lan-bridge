@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "lan_bridge": {
+      "command": "node",
+      "args": ["codex/server.mjs"],
+      "cwd": "."
+    }
+  }
+}

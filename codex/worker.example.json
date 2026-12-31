@@ -1,0 +1,11 @@
+{
+  "enabled": false,
+  "allowedPeers": [],
+  "workdir": "",
+  "sandbox": "read-only",
+  "pollMs": 3000,
+  "timeoutMs": 900000,
+  "command": "codex",
+  "model": "",
+  "scope": ""
+}
