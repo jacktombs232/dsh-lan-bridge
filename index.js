@@ -529,6 +529,39 @@ export function apply(ctx, pluginConfig = {}) {
     });
   }
 
+  /**
+   * Remove one pairing through the bridge's loopback admin API. Using the
+   * client keeps this correct for both the embedded service and an external
+   * serve/MCP process; the bridge itself remains authoritative for peer state
+   * and partially notifies the remote side when it is reachable.
+   */
+  async function unpairPeer(peerId) {
+    return enqueue(async () => {
+      if (disposed) throw new BridgeError(503, 'SHUTTING_DOWN', 'The LAN bridge plugin is shutting down');
+      if (!client || !config) {
+        throw new BridgeError(
+          503,
+          'BRIDGE_NOT_CONFIGURED',
+          `The LAN bridge is not configured correctly: ${configError?.message ?? 'unknown configuration error'}`,
+        );
+      }
+      if (typeof peerId !== 'string' || !/^node_[A-Za-z0-9_-]{8,80}$/.test(peerId)) {
+        throw new BridgeError(400, 'INVALID_ARGUMENT', 'peerId must be a valid paired node id');
+      }
+      if (active.external) await probeExternalStatus();
+      if (active.phase !== 'running') {
+        throw new BridgeError(503, 'BRIDGE_NOT_RUNNING', `The LAN bridge is not running (${active.phase}).`);
+      }
+      const result = await client.delete(`/peers/${encodeURIComponent(peerId)}`, { timeoutMs: 15000 });
+      return {
+        removed: result.removed === true,
+        peerId: result.peerId ?? peerId,
+        remoteNotified: result.remoteNotified === true,
+        status: await getSettingsStatus(),
+      };
+    });
+  }
+
   // Lifecycle: start only when the persisted switch allows it. The DSH plugin
   // itself stays mounted, so the Settings page can always switch it back on.
   ctx.effect(() => {
@@ -562,6 +595,7 @@ export function apply(ctx, pluginConfig = {}) {
         status: getSettingsStatus,
         setEnabled,
         setAutoRun: setAutoRunEnabled,
+        unpairPeer,
       });
       scoped.effect(
         () => scoped.webServer.register({

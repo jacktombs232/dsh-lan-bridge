@@ -34,6 +34,16 @@ window.__ModuleLoader__.load({
         peerOnline: 'reachable',
         peerOffline: 'unreachable',
         peerUnknown: 'presence unknown',
+        removePeer: 'Remove',
+        confirmRemovePeer: 'Confirm removal',
+        cancelRemovePeer: 'Cancel',
+        removingPeer: 'Removing…',
+        peerRemoved: 'Pairing removed and the peer was notified.',
+        peerRemovedRemoteOffline: 'Pairing removed on this computer. The peer was unreachable, so its copy may still exist; remove it there too.',
+        removePeerHint: 'Removing a pairing keeps cached tasks, conversations, and shared files.',
+        peerErrorTitle: 'Could not remove the paired node',
+        errPeerNotFound: 'This peer is no longer paired. Refresh the page and try again.',
+        errBridgeNotRunning: 'The LAN bridge is not running. Turn it on before removing a peer.',
         unread: 'Unread inbox',
         outboxOpen: 'Open outbox tasks',
         discovery: 'UDP discovery',
@@ -98,6 +108,16 @@ window.__ModuleLoader__.load({
         peerOnline: '可访问',
         peerOffline: '不可访问',
         peerUnknown: '状态未知',
+        removePeer: '移除',
+        confirmRemovePeer: '确认移除',
+        cancelRemovePeer: '取消',
+        removingPeer: '正在移除…',
+        peerRemoved: '已移除配对，并已通知对端。',
+        peerRemovedRemoteOffline: '已从本机移除配对；对端不可达，对端可能仍保留这次配对，请在那边也移除。',
+        removePeerHint: '移除配对会保留缓存任务、会话和共享文件。',
+        peerErrorTitle: '无法移除已配对节点',
+        errPeerNotFound: '该节点已不在配对列表中，请刷新后重试。',
+        errBridgeNotRunning: '局域网桥当前未运行；请先启动桥接，再移除节点。',
         unread: '未读收件',
         outboxOpen: '未完成 outbox 任务',
         discovery: 'UDP 发现',
@@ -170,12 +190,15 @@ window.__ModuleLoader__.load({
 .lb-peerState{font-size:11.5px;color:var(--dsw-alias-label-secondary)}
 .lb-peerState[data-online="true"]{color:var(--dsw-alias-state-success-primary)}
 .lb-peerState[data-online="false"]{color:var(--dsw-alias-state-error-primary)}
+.lb-peerActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:auto}
+.lb-peers{display:flex;flex-direction:column;gap:8px;min-width:0}
 .lb-stats{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .lb-stat{display:flex;flex-direction:column;gap:1px;min-width:118px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
 .lb-statLabel{font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .lb-statValue{font-size:15px;line-height:1.35;font-weight:600;color:var(--dsw-alias-label-primary)}
 .lb-banner{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));font-size:12px;line-height:1.6;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
 .lb-banner[data-tone="warn"]{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 42%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1))}
+.lb-banner[data-tone="success"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 42%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 8%,var(--dsw-alias-bg-layer-1))}
 .lb-warning{margin:0;font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .lb-diagnostic{font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .lb-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
@@ -183,6 +206,9 @@ window.__ModuleLoader__.load({
 .lb-button:hover:not(:disabled){border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}
 .lb-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .lb-button:disabled{opacity:.55;cursor:default}
+.lb-buttonSmall{min-height:26px;padding:0 9px;border-radius:8px;font-size:11.5px}
+.lb-buttonDanger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 42%,var(--dsw-alias-border-l1))}
+.lb-buttonDanger:hover:not(:disabled){border-color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1))}
 .lb-note{margin:0;font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary);max-width:72ch}
 .lb-emptyLoading{padding:4px 0;font-size:12px;color:var(--dsw-alias-label-secondary)}
 @media (max-width:520px){
@@ -264,6 +290,10 @@ window.__ModuleLoader__.load({
       REQUEST_TIMEOUT: 'errTimeout',
       LOCAL_TIMEOUT: 'errTimeout',
       AUTO_RUN_UNAVAILABLE: 'errAutoUnavailable',
+      PEER_NOT_FOUND: 'errPeerNotFound',
+      BRIDGE_NOT_RUNNING: 'errBridgeNotRunning',
+      DAEMON_UNAVAILABLE: 'errBridgeNotRunning',
+      DAEMON_NOT_READY: 'errBridgeNotRunning',
     };
 
     function toErrorRecord(error) {
@@ -320,6 +350,10 @@ window.__ModuleLoader__.load({
       const [initialLoading, setInitialLoading] = useState(true);
       const [busyAction, setBusyAction] = useState(null);
       const [error, setError] = useState(null);
+      const [errorTitleKey, setErrorTitleKey] = useState('errorTitle');
+      const [notice, setNotice] = useState(null);
+      const [confirmingPeerId, setConfirmingPeerId] = useState(null);
+      const [removingPeerId, setRemovingPeerId] = useState(null);
       const mounted = useRef(true);
       const busyRef = useRef(false);
       // Invalidates in-flight status reads whenever the user changes the
@@ -331,6 +365,8 @@ window.__ModuleLoader__.load({
         const epoch = stateEpoch.current;
         if (!quiet) {
           setInitialLoading(true);
+          setNotice(null);
+          setConfirmingPeerId(null);
         }
         try {
           const payload = await request('/status');
@@ -339,7 +375,10 @@ window.__ModuleLoader__.load({
             setError(null);
           }
         } catch (loadError) {
-          if (mounted.current && epoch === stateEpoch.current) setError(toErrorRecord(loadError));
+          if (mounted.current && epoch === stateEpoch.current) {
+            setError(toErrorRecord(loadError));
+            setErrorTitleKey('errorTitle');
+          }
         } finally {
           if (mounted.current && !quiet && epoch === stateEpoch.current) setInitialLoading(false);
         }
@@ -363,6 +402,9 @@ window.__ModuleLoader__.load({
         busyRef.current = true;
         setBusyAction(action);
         setError(null);
+        setNotice(null);
+        setConfirmingPeerId(null);
+        setErrorTitleKey('errorTitle');
         try {
           const payload = await request(path, {
             method: 'POST',
@@ -373,7 +415,10 @@ window.__ModuleLoader__.load({
             setInitialLoading(false);
           }
         } catch (toggleError) {
-          if (mounted.current) setError(toErrorRecord(toggleError));
+          if (mounted.current) {
+            setError(toErrorRecord(toggleError));
+            setErrorTitleKey('errorTitle');
+          }
           // A failed action can still leave the Host in a new phase (for
           // example a failed start). Re-read it immediately so the switch
           // reflects the authoritative state without waiting for the timer.
@@ -400,6 +445,55 @@ window.__ModuleLoader__.load({
         (next) => updateSetting('autorun', '/autorun', next),
         [updateSetting],
       );
+      const removePeer = useCallback(async (peerId) => {
+        if (busyRef.current || typeof peerId !== 'string' || peerId.length === 0) return;
+        stateEpoch.current += 1;
+        busyRef.current = true;
+        setBusyAction('peer');
+        setRemovingPeerId(peerId);
+        setError(null);
+        setNotice(null);
+        setErrorTitleKey('peerErrorTitle');
+        try {
+          const payload = await request('/peers/unpair', {
+            method: 'POST',
+            body: JSON.stringify({ peerId }),
+          });
+          if (mounted.current) {
+            setStatus(payload.status);
+            setInitialLoading(false);
+            const notified = payload.remoteNotified === true;
+            setNotice({
+              tone: notified ? 'success' : 'warn',
+              key: notified ? 'peerRemoved' : 'peerRemovedRemoteOffline',
+            });
+          }
+        } catch (removeError) {
+          if (mounted.current) {
+            setError(toErrorRecord(removeError));
+            setErrorTitleKey('peerErrorTitle');
+          }
+          // The peer may have been removed even if its response was lost.
+          // Refresh immediately so the list matches the bridge's state.
+          try {
+            const epoch = stateEpoch.current;
+            const payload = await request('/status');
+            if (mounted.current && epoch === stateEpoch.current) {
+              setStatus(payload.status);
+              setInitialLoading(false);
+            }
+          } catch {
+            // Keep the action error; the next explicit refresh can retry.
+          }
+        } finally {
+          busyRef.current = false;
+          if (mounted.current) {
+            setBusyAction(null);
+            setRemovingPeerId(null);
+            setConfirmingPeerId(null);
+          }
+        }
+      }, []);
       const busy = busyAction !== null;
 
       const phase = status?.phase ?? 'off';
@@ -496,10 +590,13 @@ window.__ModuleLoader__.load({
         header,
         actionError
           ? h('div', { className: 'lb-banner', role: 'alert' },
-              h('strong', null, t('errorTitle')),
+              h('strong', null, t(errorTitleKey)),
               h('span', null, actionError.heading),
               diagnosticLine(t, actionError.raw),
             )
+          : null,
+        notice
+          ? h('div', { className: 'lb-banner', 'data-tone': notice.tone, role: 'status' }, t(notice.key))
           : null,
         h('section', { className: 'lb-card', 'aria-busy': busy ? 'true' : 'false' },
           h('div', { className: 'lb-controlRow' },
@@ -554,16 +651,48 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'lb-value' },
                     peers.length === 0
                       ? h('span', { className: 'lb-sub' }, t('noPeers'))
-                      : h('ul', { className: 'lb-list' },
-                          peers.map((peer) => {
-                            const online = peer.online === true ? 'true' : peer.online === false ? 'false' : 'unknown';
-                            const onlineText = online === 'true' ? t('peerOnline') : online === 'false' ? t('peerOffline') : t('peerUnknown');
-                            return h('li', { key: peer.id, className: 'lb-peer' },
-                              h('span', null, peer.displayName),
-                              h('span', { className: 'lb-path' }, peer.address),
-                              h('span', { className: 'lb-peerState', 'data-online': online }, onlineText),
-                            );
-                          }),
+                      : h('div', { className: 'lb-peers' },
+                          h('ul', { className: 'lb-list' },
+                            peers.map((peer) => {
+                              const online = peer.online === true ? 'true' : peer.online === false ? 'false' : 'unknown';
+                              const onlineText = online === 'true' ? t('peerOnline') : online === 'false' ? t('peerOffline') : t('peerUnknown');
+                              const confirming = confirmingPeerId === peer.id;
+                              return h('li', { key: peer.id, className: 'lb-peer' },
+                                h('span', null, peer.displayName),
+                                h('span', { className: 'lb-path' }, peer.address),
+                                h('span', { className: 'lb-peerState', 'data-online': online }, onlineText),
+                                h('span', { className: 'lb-peerActions' },
+                                  confirming
+                                    ? [
+                                        h('button', {
+                                          key: 'confirm',
+                                          type: 'button',
+                                          className: 'lb-button lb-buttonSmall lb-buttonDanger',
+                                          'aria-label': `${t('confirmRemovePeer')} ${peer.displayName}`,
+                                          disabled: busy || initialLoading,
+                                          onClick: () => void removePeer(peer.id),
+                                        }, removingPeerId === peer.id ? t('removingPeer') : t('confirmRemovePeer')),
+                                        h('button', {
+                                          key: 'cancel',
+                                          type: 'button',
+                                          className: 'lb-button lb-buttonSmall',
+                                          'aria-label': `${t('cancelRemovePeer')} ${peer.displayName}`,
+                                          disabled: busy || initialLoading,
+                                          onClick: () => setConfirmingPeerId(null),
+                                        }, t('cancelRemovePeer')),
+                                      ]
+                                    : h('button', {
+                                        type: 'button',
+                                        className: 'lb-button lb-buttonSmall',
+                                        'aria-label': `${t('removePeer')} ${peer.displayName}`,
+                                        disabled: busy || initialLoading,
+                                        onClick: () => setConfirmingPeerId(peer.id),
+                                      }, t('removePeer')),
+                                ),
+                              );
+                            }),
+                          ),
+                          h('p', { className: 'lb-sub' }, t('removePeerHint')),
                         ),
                   ),
                 ),
