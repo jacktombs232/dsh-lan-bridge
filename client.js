@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
       en: {
         nav: 'Codex LAN bridge',
         title: 'Codex LAN bridge',
-        intro: 'Connect this DeepSeek Harness computer with ChatGPT Codex on the same LAN for tasks, messages, and shared-folder files. Pairing and task handling still use the lan_bridge_* tools in a chat session.',
+        intro: 'Connect this DeepSeek Harness computer with ChatGPT Codex on the same LAN or on this computer for tasks, messages, and shared-folder files. Pairing and task handling still use the lan_bridge_* tools in a chat session.',
         switchLabel: 'Enable LAN bridge',
         stateOn: 'Running',
         stateOff: 'Off',
@@ -42,7 +42,7 @@ window.__ModuleLoader__.load({
         discoveryDisabled: 'Disabled',
         refresh: 'Refresh',
         retry: 'Retry',
-        errorTitle: 'Could not update the LAN bridge',
+        errorTitle: 'Could not update the LAN bridge settings',
         loadError: 'Could not load the LAN bridge settings.',
         errExternal: 'The LAN bridge is hosted by an external process. Stop that process before changing this switch.',
         errExternalLost: 'The external LAN bridge process stopped. Retry to start the LAN bridge here, or switch it off.',
@@ -53,13 +53,28 @@ window.__ModuleLoader__.load({
         errTimeout: 'The request timed out. Try again.',
         errGeneric: 'The operation did not complete. Try again.',
         diagnostics: 'Details',
+        autoTitle: 'Automatically handle inbox tasks',
+        autoStateWatching: 'Watching inbox',
+        autoStateWaiting: 'Waiting for LAN bridge',
+        autoStateOff: 'Off',
+        autoStateUnavailable: 'Unavailable',
+        autoHintOff: 'Automatic inbox handling is off. Pending tasks stay in the inbox for you or a chat session to handle.',
+        autoHintWaiting: 'Saved. DSH will start watching the inbox when the embedded LAN bridge is running.',
+        autoHintWatching: 'DSH AI will accept pending tasks from paired peers and send back its final answer. It uses your default model, agent preset, and working directory; local permissions, sandboxing, and approvals still apply. It can use local tools and consume tokens, so enable it only for trusted peers.',
+        autoHintExternal: 'An external serve/MCP bridge cannot run inbox tasks with DSH AI. Use the embedded DSH bridge to enable this.',
+        autoHintUnavailable: 'Automatic inbox handling is unavailable because the bridge configuration could not be loaded.',
+        autoLastError: 'Last automation error: ',
+        autoActive: 'Active jobs',
+        autoProcessed: 'Completed this run',
+        autoNote: 'Only tasks are handled automatically; chat messages are not. Turning this off cancels running jobs and marks them failed.',
+        errAutoUnavailable: 'This bridge process does not support automatic inbox handling. Use the embedded DSH bridge.',
         fullDisable: 'This switch stops the LAN bridge service and removes its tools. To fully disable or uninstall the plugin, use Plugins in the sidebar.',
         warningPrefix: 'Status warning: ',
       },
       zh: {
         nav: 'Codex 局域网桥',
         title: 'Codex 局域网桥',
-        intro: '让本机 DeepSeek Harness 与同一局域网里的 ChatGPT Codex 互相收发任务、消息，并通过共享文件夹交换文件。配对、派发任务和提取文件仍在会话里用 lan_bridge_* 工具完成。',
+        intro: '让本机 DeepSeek Harness 与同一局域网里或同一台电脑上的 ChatGPT Codex 互相收发任务、消息，并通过共享文件夹交换文件。配对、派发任务和提取文件仍在会话里用 lan_bridge_* 工具完成。',
         switchLabel: '启用局域网桥',
         stateOn: '运行中',
         stateOff: '已关闭',
@@ -91,7 +106,7 @@ window.__ModuleLoader__.load({
         discoveryDisabled: '已禁用',
         refresh: '刷新',
         retry: '重试',
-        errorTitle: '无法更新局域网桥状态',
+        errorTitle: '无法更新局域网桥设置',
         loadError: '无法读取局域网桥设置。',
         errExternal: '局域网桥正由外部进程托管。请先停止该进程，再修改这个开关。',
         errExternalLost: '外部局域网桥进程已停止。可以重试在此启动局域网桥，或关闭开关。',
@@ -102,6 +117,21 @@ window.__ModuleLoader__.load({
         errTimeout: '请求超时，请稍后重试。',
         errGeneric: '操作没有完成，请稍后重试。',
         diagnostics: '详细信息',
+        autoTitle: '自动处理收件箱任务',
+        autoStateWatching: '正在监听收件箱',
+        autoStateWaiting: '等待局域网桥',
+        autoStateOff: '已关闭',
+        autoStateUnavailable: '不可用',
+        autoHintOff: '自动处理已关闭。待处理任务会留在收件箱，等待你或聊天会话处理。',
+        autoHintWaiting: '已保存。DSH 内嵌局域网桥启动后，会自动开始监听收件箱。',
+        autoHintWatching: 'DSH AI 会自动接下对等端发来的待处理任务，并把最终回答回传给对方。它使用当前默认模型、默认 Agent 预设和工作目录；本机的权限、沙箱和审批策略仍然生效。它能使用本地工具并消耗模型额度，请只对可信对等端开启。',
+        autoHintExternal: '由外部 serve/MCP 进程托管的桥接无法调用 DSH AI 自动处理任务。请改用 DSH 内嵌桥接。',
+        autoHintUnavailable: '无法加载局域网桥配置，自动处理当前不可用。',
+        autoLastError: '最近一次自动处理错误：',
+        autoActive: '处理中任务',
+        autoProcessed: '本次运行已完成',
+        autoNote: '只会自动处理任务，不会自动处理聊天消息。关闭自动处理会取消进行中的任务并将其标记为失败。',
+        errAutoUnavailable: '当前桥接进程不支持自动收件，请确认使用 DSH 内嵌桥接。',
         fullDisable: '这个开关会停止局域网桥服务并移除它的工具。要完整停用或卸载插件，请使用侧栏的「插件（Plugins）」页面。',
         warningPrefix: '状态提示：',
       },
@@ -233,6 +263,7 @@ window.__ModuleLoader__.load({
       INVALID_ARGUMENT: 'errInvalidArgument',
       REQUEST_TIMEOUT: 'errTimeout',
       LOCAL_TIMEOUT: 'errTimeout',
+      AUTO_RUN_UNAVAILABLE: 'errAutoUnavailable',
     };
 
     function toErrorRecord(error) {
@@ -287,7 +318,7 @@ window.__ModuleLoader__.load({
       const t = typeof props.t === 'function' ? props.t : fallbackT;
       const [status, setStatus] = useState(undefined);
       const [initialLoading, setInitialLoading] = useState(true);
-      const [busy, setBusy] = useState(false);
+      const [busyAction, setBusyAction] = useState(null);
       const [error, setError] = useState(null);
       const mounted = useRef(true);
       const busyRef = useRef(false);
@@ -326,14 +357,14 @@ window.__ModuleLoader__.load({
         };
       }, [loadStatus]);
 
-      const setBridgeEnabled = useCallback(async (next) => {
+      const updateSetting = useCallback(async (action, path, next) => {
         if (busyRef.current || typeof next !== 'boolean') return;
         stateEpoch.current += 1;
         busyRef.current = true;
-        setBusy(true);
+        setBusyAction(action);
         setError(null);
         try {
-          const payload = await request('/enabled', {
+          const payload = await request(path, {
             method: 'POST',
             body: JSON.stringify({ enabled: next }),
           });
@@ -358,9 +389,18 @@ window.__ModuleLoader__.load({
           }
         } finally {
           busyRef.current = false;
-          if (mounted.current) setBusy(false);
+          if (mounted.current) setBusyAction(null);
         }
       }, []);
+      const setBridgeEnabled = useCallback(
+        (next) => updateSetting('bridge', '/enabled', next),
+        [updateSetting],
+      );
+      const setAutoRunEnabled = useCallback(
+        (next) => updateSetting('autorun', '/autorun', next),
+        [updateSetting],
+      );
+      const busy = busyAction !== null;
 
       const phase = status?.phase ?? 'off';
       const external = status?.external === true;
@@ -429,6 +469,27 @@ window.__ModuleLoader__.load({
       const startupFailure = status.error
         ? describeError(t, { code: failureCode, raw: status.error })
         : null;
+      const automation = status.autoRun ?? {};
+      const autoAvailable = automation.available === true;
+      const autoEnabled = automation.enabled === true;
+      const autoRunning = automation.running === true;
+      const autoStateText = external || !autoAvailable
+        ? t('autoStateUnavailable')
+        : autoRunning
+          ? t('autoStateWatching')
+          : autoEnabled
+            ? t('autoStateWaiting')
+            : t('autoStateOff');
+      const autoHintText = external
+        ? t('autoHintExternal')
+        : !autoAvailable
+          ? t('autoHintUnavailable')
+          : autoRunning
+            ? t('autoHintWatching')
+            : autoEnabled
+              ? t('autoHintWaiting')
+              : t('autoHintOff');
+      const autoDot = autoRunning ? 'on' : (autoEnabled && autoAvailable && !external) ? 'starting' : 'idle';
 
       return h('div', { className: 'lb-root' },
         h('style', null, CSS),
@@ -446,7 +507,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'lb-controlTitle' },
                 h('span', { className: 'lb-dot', 'data-state': phaseDot(phase), 'aria-hidden': 'true' }),
                 h('span', null, t('switchLabel')),
-                h('span', { className: 'lb-state', 'aria-live': 'polite' }, busy ? t('applying') : phaseText),
+                h('span', { className: 'lb-state', 'aria-live': 'polite' }, busyAction === 'bridge' ? t('applying') : phaseText),
               ),
               h('p', { className: 'lb-hint' }, hintText),
             ),
@@ -536,7 +597,7 @@ window.__ModuleLoader__.load({
                   className: 'lb-button',
                   disabled: busy || initialLoading,
                   onClick: () => void setBridgeEnabled(true),
-                }, busy ? t('applying') : t('retry'))
+                }, busyAction === 'bridge' ? t('applying') : t('retry'))
               : null,
             h('button', {
               type: 'button',
@@ -545,6 +606,44 @@ window.__ModuleLoader__.load({
               onClick: () => void loadStatus(false),
             }, busy ? t('applying') : t('refresh')),
           ),
+        ),
+        h('section', { className: 'lb-card', 'aria-busy': busyAction === 'autorun' ? 'true' : 'false' },
+          h('div', { className: 'lb-controlRow' },
+            h('div', { className: 'lb-controlText' },
+              h('div', { className: 'lb-controlTitle' },
+                h('span', { className: 'lb-dot', 'data-state': autoDot, 'aria-hidden': 'true' }),
+                h('span', null, t('autoTitle')),
+                h('span', { className: 'lb-state', 'aria-live': 'polite' },
+                  busyAction === 'autorun' ? t('applying') : autoStateText),
+              ),
+              h('p', { className: 'lb-hint' }, autoHintText),
+            ),
+            h('button', {
+              type: 'button',
+              role: 'switch',
+              className: 'lb-switch',
+              'aria-checked': autoEnabled ? 'true' : 'false',
+              'aria-label': t('autoTitle'),
+              disabled: external || !autoAvailable || busy || initialLoading,
+              onClick: () => void setAutoRunEnabled(!autoEnabled),
+            }, h('span', { className: 'lb-switchThumb', 'aria-hidden': 'true' })),
+          ),
+          autoAvailable && autoEnabled
+            ? h('div', { className: 'lb-stats' },
+                h('div', { className: 'lb-stat' },
+                  h('span', { className: 'lb-statLabel' }, t('autoActive')),
+                  h('span', { className: 'lb-statValue' }, String(automation.activeCount ?? 0)),
+                ),
+                h('div', { className: 'lb-stat' },
+                  h('span', { className: 'lb-statLabel' }, t('autoProcessed')),
+                  h('span', { className: 'lb-statValue' }, String(automation.processed ?? 0)),
+                ),
+              )
+            : null,
+          automation.lastError && autoEnabled && !external
+            ? h('p', { className: 'lb-warning' }, `${t('autoLastError')}${automation.lastError}`)
+            : null,
+          h('p', { className: 'lb-note' }, t('autoNote')),
         ),
         h('p', { className: 'lb-note' }, t('fullDisable')),
       );

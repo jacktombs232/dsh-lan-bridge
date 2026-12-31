@@ -4,10 +4,13 @@ import {
   defaultConfigPath,
   ensureStarterConfig,
   loadConfig,
+  setConfigAutoRunEnabled,
   setConfigEnabled,
 } from './lib/config.js';
+import { AutoRun } from './lib/autorun.js';
 import { LocalBridgeClient } from './lib/client.js';
 import { createControlApi, SETTINGS_API } from './lib/control-api.js';
+import { createDshWorker } from './lib/dsh-worker.js';
 import { BridgeError } from './lib/errors.js';
 import { BridgeService } from './lib/service.js';
 import { TOOL_DEFINITIONS, executeLanTool } from './lib/tool-defs.js';
@@ -62,6 +65,7 @@ export function apply(ctx, pluginConfig = {}) {
   let disposed = false;
   let toolDisposers = [];
   let queue = Promise.resolve();
+  let autoRun;
   const active = {
     phase: configError ? 'failed' : 'off',
     service: undefined,
@@ -70,7 +74,6 @@ export function apply(ctx, pluginConfig = {}) {
     external: false,
     generation: 0,
   };
-
   try {
     const overrides = { ...(pluginConfig ?? {}) };
     configPath = overrides.configPath
@@ -79,6 +82,11 @@ export function apply(ctx, pluginConfig = {}) {
     ensureStarterConfig(configPath);
     config = loadConfig({ configPath, overrides });
     client = new LocalBridgeClient({ configPath: config.configPath, overrides });
+    autoRun = new AutoRun({
+      client,
+      runTask: createDshWorker(ctx, () => config),
+      log: (message) => console.error(message),
+    });
   } catch (error) {
     configError = error instanceof Error ? error : new Error(String(error));
     active.phase = 'failed';
@@ -89,6 +97,73 @@ export function apply(ctx, pluginConfig = {}) {
     const run = queue.then(task, task);
     queue = run.catch(() => {});
     return run;
+  }
+
+  /** Settings-page/tool-friendly summary of inbox automation, with no task payloads. */
+  function autoRunStatus() {
+    const configured = config?.autoRun;
+    const runtime = autoRun?.status();
+    return {
+      enabled: configured?.enabled === true,
+      available: Boolean(autoRun),
+      running: runtime?.running === true,
+      activeCount: runtime?.activeCount ?? 0,
+      active: runtime?.active ?? [],
+      processed: runtime?.processed ?? 0,
+      lastPollAt: runtime?.lastPollAt ?? null,
+      lastError: runtime?.lastError ?? null,
+      lastErrorAt: runtime?.lastErrorAt ?? null,
+      startedAt: runtime?.startedAt ?? null,
+      stoppedAt: runtime?.stoppedAt ?? null,
+      pollMs: runtime?.pollMs ?? configured?.pollMs ?? null,
+      maxConcurrent: runtime?.maxConcurrent ?? configured?.maxConcurrent ?? null,
+      timeoutMs: runtime?.timeoutMs ?? configured?.timeoutMs ?? null,
+      preset: runtime?.preset || configured?.preset || '',
+      workdir: runtime?.workdir || configured?.workdir || '',
+    };
+  }
+
+  /** Start inbox automation only while the embedded bridge is actually serving. */
+  function startAutoRunIfNeeded() {
+    if (disposed || !autoRun || !config?.autoRun?.enabled) return false;
+    if (active.phase !== 'running' || active.external) return false;
+    if (autoRun.status().running) return true;
+    autoRun.start(config.autoRun);
+    console.error(
+      `[dsh-lan-bridge] automatic inbox handling is watching (poll ${config.autoRun.pollMs} ms, concurrency ${config.autoRun.maxConcurrent})`,
+    );
+    return true;
+  }
+
+  /** Ask DSH workers to stop and let them report failure while the local API is still alive. */
+  async function stopAutoRun(reason, waitMs = 5000) {
+    if (!autoRun) return;
+    await autoRun.stop({ reason, waitMs });
+  }
+
+  /**
+   * The DSH plugin's own loopback-only control route. It exists only on the
+   * embedded bridge, so the standalone Codex daemon cannot claim to support
+   * DSH AI automation. BridgeService has already checked loopback + admin token.
+   */
+  async function handleAutoRunLocalApi(service, req, res, url) {
+    const pathname = url.pathname.replace(/\/+$/, '');
+    if (pathname !== '/local/v1/autorun') return false;
+    const method = String(req.method ?? 'GET').toUpperCase();
+    if (method === 'GET') {
+      service.sendJson(res, 200, { ok: true, autoRun: autoRunStatus() });
+      return true;
+    }
+    if (method === 'POST') {
+      const body = await service.readJson(req, 8192);
+      if (typeof body.enabled !== 'boolean') {
+        throw new BridgeError(400, 'INVALID_ARGUMENT', 'enabled must be true or false');
+      }
+      const status = await setAutoRunEnabled(body.enabled);
+      service.sendJson(res, 200, { ok: true, autoRun: status.autoRun });
+      return true;
+    }
+    return false;
   }
 
   function registerTools() {
@@ -162,6 +237,7 @@ export function apply(ctx, pluginConfig = {}) {
       // A hot reload can start the replacement fiber before the previous
       // fiber's async disposer has released the same-process state lock.
       lockWaitMs: 10000,
+      extraLocalApi: (req, res, url) => handleAutoRunLocalApi(service, req, res, url),
     });
     active.service = service;
     active.phase = 'starting';
@@ -179,6 +255,7 @@ export function apply(ctx, pluginConfig = {}) {
           adminToken: service.store.state.node.adminToken,
         });
         active.phase = 'running';
+        startAutoRunIfNeeded();
         console.error(
           `[dsh-lan-bridge] bridge "${config.name}" listening on TCP ${service.port}; shared folder: ${config.sharedDir}`,
         );
@@ -212,9 +289,14 @@ export function apply(ctx, pluginConfig = {}) {
   }
 
   async function stopBridge() {
-    // Invalidate any in-flight start so it cannot overwrite the off phase when
-    // its listener finishes binding.
+    // Invalidate an in-flight start before any await. Otherwise service.start()
+    // could finish while we are waiting for auto-run cancellation, see the old
+    // generation, set phase=running, and start AutoRun after we already began
+    // stopping the bridge.
     active.generation += 1;
+    // Stop accepting new inbox work and let active DSH turns report failure
+    // while the local task API is still reachable.
+    await stopAutoRun('局域网桥已关闭');
     disposeTools();
     const service = active.service;
     const previousReady = active.ready;
@@ -255,6 +337,7 @@ export function apply(ctx, pluginConfig = {}) {
         port: config?.discoveryPort ?? null,
         error: null,
       },
+      autoRun: autoRunStatus(),
     };
   }
 
@@ -371,11 +454,13 @@ export function apply(ctx, pluginConfig = {}) {
             setConfigEnabled(config.configPath, true);
             config.enabled = true;
           }
+          startAutoRunIfNeeded();
           return getSettingsStatus();
         }
         if (active.phase === 'starting') {
           // An initial start may still be in flight outside this queue.
           await active.ready;
+          startAutoRunIfNeeded();
           return getSettingsStatus();
         }
         if (!config.enabled) {
@@ -409,6 +494,41 @@ export function apply(ctx, pluginConfig = {}) {
     });
   }
 
+  /**
+   * Persist the inbox automation switch and apply it to the embedded bridge.
+   * The switch is deliberately independent from the bridge switch: turning
+   * automation off must never stop the LAN listener, and keeping it on while
+   * the bridge is off means it will start with the next embedded bridge start.
+   */
+  async function setAutoRunEnabled(enabled) {
+    return enqueue(async () => {
+      if (disposed) throw new BridgeError(503, 'SHUTTING_DOWN', 'The LAN bridge plugin is shutting down');
+      if (!client || !config) {
+        throw new BridgeError(
+          503,
+          'BRIDGE_NOT_CONFIGURED',
+          `The LAN bridge is not configured correctly: ${configError?.message ?? 'unknown configuration error'}`,
+        );
+      }
+      if (typeof enabled !== 'boolean') {
+        throw new BridgeError(400, 'INVALID_ARGUMENT', 'enabled must be true or false');
+      }
+      if (active.external) await probeExternalStatus();
+      if (active.external) {
+        throw new BridgeError(
+          409,
+          'BRIDGE_EXTERNAL',
+          'Automatic inbox handling requires the embedded DSH bridge. Stop the external serve/MCP process first.',
+        );
+      }
+      setConfigAutoRunEnabled(config.configPath, enabled);
+      config.autoRun = { ...config.autoRun, enabled };
+      if (enabled) startAutoRunIfNeeded();
+      else await stopAutoRun('自动处理已关闭');
+      return getSettingsStatus();
+    });
+  }
+
   // Lifecycle: start only when the persisted switch allows it. The DSH plugin
   // itself stays mounted, so the Settings page can always switch it back on.
   ctx.effect(() => {
@@ -424,6 +544,7 @@ export function apply(ctx, pluginConfig = {}) {
       disposed = true;
       await queue.catch(() => {});
       active.generation += 1;
+      await stopAutoRun('DSH 正在关闭');
       disposeTools();
       await active.ready.catch(() => {});
       const service = active.service;
@@ -437,7 +558,11 @@ export function apply(ctx, pluginConfig = {}) {
   // Web server still load the tools; in DSH Web/Desktop it is present.
   if (typeof ctx.inject === 'function') {
     ctx.inject(['webServer'], (scoped) => {
-      const handler = createControlApi({ status: getSettingsStatus, setEnabled });
+      const handler = createControlApi({
+        status: getSettingsStatus,
+        setEnabled,
+        setAutoRun: setAutoRunEnabled,
+      });
       scoped.effect(
         () => scoped.webServer.register({
           kind: 'prefix',

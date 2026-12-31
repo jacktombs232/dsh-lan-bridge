@@ -1,8 +1,8 @@
 {
   "name": "dsh-lan-bridge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Pair DeepSeek Harness with Codex on the same LAN to exchange tasks, messages, and shared-folder files, with a Settings page switch.",
+  "description": "Pair DeepSeek Harness with Codex on the same LAN or one computer to exchange tasks, messages, and files, with Settings switches and optional DSH AI automatic inbox handling.",
   "type": "module",
   "main": "./index.js",
   "icon": "icon.svg",

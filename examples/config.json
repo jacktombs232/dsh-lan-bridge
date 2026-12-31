@@ -5,5 +5,13 @@
   "enabled": true,
   "discoveryPort": 8787,
   "broadcastIntervalMs": 3000,
-  "maxFileBytes": 104857600
+  "maxFileBytes": 104857600,
+  "autoRun": {
+    "enabled": false,
+    "pollMs": 3000,
+    "maxConcurrent": 1,
+    "timeoutMs": 900000,
+    "preset": "",
+    "workdir": ""
+  }
 }

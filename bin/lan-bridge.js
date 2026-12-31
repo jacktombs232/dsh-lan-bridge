@@ -1,20 +1,26 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_PORT,
   VERSION,
+  defaultColocatedConfigPath,
   defaultConfigPath,
   ensureStarterConfig,
   initializeConfig,
   loadConfig,
 } from '../lib/config.js';
 import { LocalBridgeClient } from '../lib/client.js';
+import { BridgeError } from '../lib/errors.js';
 import { runMcpServer } from '../lib/mcp.js';
+import { findAvailablePort } from '../lib/net.js';
 import { BridgeService } from '../lib/service.js';
 import { executeLanTool } from '../lib/tool-defs.js';
 
 const BIN_PATH = fileURLToPath(import.meta.url);
+const BOOLEAN_FLAGS = new Set(['json', 'co-located', 'force', 'unread']);
 
 function helpText() {
   return [
@@ -26,6 +32,8 @@ function helpText() {
     'Commands:',
     '  init                  Create a config and the dedicated shared folder',
     '      --name <name> --port <port> --shared-dir <path> --data-dir <path> --force',
+    '      --co-located      Create the separate Codex-side node for this computer',
+    '      --discovery-port <port>  UDP port shared with the DSH node (with --co-located)',
     '  serve                 Run the LAN bridge daemon in this terminal',
     '  mcp                   Run the MCP stdio server for Codex (hosts the bridge if none is running)',
     '  status [--json]       Show bridge status, LAN addresses, peers, and inbox counts',
@@ -45,8 +53,13 @@ function helpText() {
     '  fetch <peer> <fileId> Download and verify a peer-published file into the local inbox',
     '  codex-snippet         Print a Codex config.toml MCP snippet for this installation',
     '  stop                  Ask the local bridge daemon to stop',
+    '  autorun [status|on|off]',
+    '                        Enable/disable DSH AI automatic inbox handling (embedded DSH bridge only)',
     '',
-    'Global option: --config <path>  (default: $DSH_LAN_BRIDGE_CONFIG or ~/.dsh-lan-bridge/config.json)',
+    'Global options:',
+    '  --config <path>       Use this bridge config (default: $DSH_LAN_BRIDGE_CONFIG or ~/.dsh-lan-bridge/config.json)',
+    '  --co-located          Use the separate Codex-side config at ~/.dsh-lan-bridge/co-located/config.json',
+    '                        on the same computer as DSH. Cannot be combined with --config.',
     '',
   ].join('\n');
 }
@@ -69,7 +82,7 @@ function parseArgs(tokens) {
         value = token.slice(equals + 1);
       } else {
         key = token.slice(2);
-        if (index + 1 < tokens.length && !tokens[index + 1].startsWith('--')) {
+        if (!BOOLEAN_FLAGS.has(key) && index + 1 < tokens.length && !tokens[index + 1].startsWith('--')) {
           value = tokens[index + 1];
           index += 1;
         } else {
@@ -101,11 +114,76 @@ function requireValue(value, message) {
   return String(value);
 }
 
+function resolveConfigTarget(options) {
+  const colocated = options['co-located'] === true;
+  const explicit = option(options, 'config', undefined);
+  if (colocated && explicit !== undefined) {
+    throw new Error('--co-located cannot be combined with --config; they select different node identities.');
+  }
+  return {
+    colocated,
+    configPath: colocated
+      ? defaultColocatedConfigPath()
+      : path.resolve(explicit ?? defaultConfigPath()),
+  };
+}
+
+function requireColocatedConfig(target) {
+  if (target.colocated && !fs.existsSync(target.configPath)) {
+    throw new Error(
+      `No co-located Codex config exists at ${target.configPath}. Run "node ${cliQuote(BIN_PATH)} init --co-located" first; do not point it at the DSH config.`,
+    );
+  }
+}
+
+/**
+ * Best-effort discovery of this computer's DSH bridge endpoint. The co-located
+ * node must use a different TCP port but the same UDP discovery port so the
+ * two nodes can see each other on the loopback network.
+ */
+function detectDshEndpoint() {
+  const configPath = defaultConfigPath();
+  let file = {};
+  try {
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, ''));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) file = parsed;
+    }
+  } catch {
+    // Fall back to defaults when the DSH config is missing or malformed.
+  }
+  const configuredPort = Number(file.port ?? DEFAULT_PORT);
+  const port = Number.isInteger(configuredPort) && configuredPort >= 1 && configuredPort <= 65535
+    ? configuredPort
+    : DEFAULT_PORT;
+  const configuredDiscovery = Number(file.discoveryPort ?? port);
+  const discoveryPort = Number.isInteger(configuredDiscovery)
+    && configuredDiscovery >= 1
+    && configuredDiscovery <= 65535
+    ? configuredDiscovery
+    : port;
+  return { configPath, port, discoveryPort };
+}
+
 function makeClient(options) {
   return new LocalBridgeClient({
-    configPath: option(options, 'config', undefined),
+    configPath: resolveConfigTarget(options).configPath,
     timeoutMs: 600000,
   });
+}
+
+function printAutoRunStatus(autoRun, asJson) {
+  if (!autoRun) throw new Error('The local bridge returned no automatic inbox status.');
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify(autoRun, null, 2)}\n`);
+    return;
+  }
+  process.stdout.write(`Automatic inbox handling: ${autoRun.enabled ? 'on' : 'off'} (${autoRun.running ? 'watching' : 'not running'})\n`);
+  process.stdout.write(`Active jobs: ${autoRun.activeCount ?? 0}/${autoRun.maxConcurrent ?? '?'}; completed this run: ${autoRun.processed ?? 0}\n`);
+  process.stdout.write(`Poll: ${autoRun.pollMs ?? '?'} ms; timeout: ${Math.round((autoRun.timeoutMs ?? 0) / 1000)} s; max concurrent: ${autoRun.maxConcurrent ?? '?'}\n`);
+  process.stdout.write(`Model: DSH default model; preset: ${autoRun.preset || '(default)'}; workdir: ${autoRun.workdir || '(DSH default)'}\n`);
+  process.stdout.write(`Available: ${autoRun.available ? 'yes' : 'no'}\n`);
+  if (autoRun.lastError) process.stdout.write(`Last error: ${autoRun.lastError}\n`);
 }
 
 function printToolResult(result, asJson) {
@@ -124,10 +202,9 @@ function cliQuote(value) {
   return `"${String(value).replace(/"/g, '\\"')}"`;
 }
 
-async function startServe(options) {
-  const requestedPath = option(options, 'config', undefined) ?? defaultConfigPath();
-  ensureStarterConfig(requestedPath);
-  const config = loadConfig({ configPath: requestedPath });
+async function startServe({ configPath, colocated }) {
+  if (!colocated) ensureStarterConfig(configPath);
+  const config = loadConfig({ configPath });
   const service = new BridgeService(config);
   await service.start();
   const status = await service.status();
@@ -162,45 +239,80 @@ async function main() {
   }
   const { options, positionals } = parseArgs(argv.slice(1));
   const json = Boolean(options.json);
+  const target = resolveConfigTarget(options);
+  const { configPath, colocated } = target;
+  if (colocated && command !== 'init') requireColocatedConfig(target);
 
   if (command === 'init') {
-    const configPath = option(options, 'config', undefined) ?? defaultConfigPath();
+    const dshEndpoint = colocated ? detectDshEndpoint() : undefined;
+    let port = option(options, 'port', undefined);
+    if (colocated && port === undefined) port = await findAvailablePort(8788);
+    if (colocated && Number(port) === dshEndpoint.port) {
+      throw new Error(
+        `The co-located Codex TCP port must differ from the DSH node port ${dshEndpoint.port}. Choose another --port (default starts at 8788).`,
+      );
+    }
     const config = initializeConfig(configPath, {
-      name: option(options, 'name', undefined),
-      port: option(options, 'port', undefined),
+      name: option(options, 'name', undefined)
+        ?? (colocated ? `${os.hostname() || 'computer'}-codex-local` : undefined),
+      port,
       sharedDir: option(options, 'shared-dir', undefined),
       dataDir: option(options, 'data-dir', undefined),
+      ...(option(options, 'discovery-port', undefined) !== undefined
+        ? { discoveryPort: option(options, 'discovery-port', undefined) }
+        : (dshEndpoint ? { discoveryPort: dshEndpoint.discoveryPort } : {})),
       force: Boolean(options.force),
     });
-    process.stdout.write(`Initialized LAN bridge config.\nConfig: ${config.configPath}\nData: ${config.dataDir}\nShared folder: ${config.sharedDir}\n`);
-    process.stdout.write([
-      'Next:',
-      `  node ${cliQuote(BIN_PATH)} codex-snippet --config ${cliQuote(config.configPath)}`,
-      `  node ${cliQuote(BIN_PATH)} serve --config ${cliQuote(config.configPath)}`,
-      '',
-    ].join('\n'));
+    process.stdout.write(`${colocated ? 'Initialized Codex-side co-located LAN bridge config.' : 'Initialized LAN bridge config.'}\n`);
+    process.stdout.write(`Config: ${config.configPath}\nData: ${config.dataDir}\nShared folder: ${config.sharedDir}\n`);
+    if (colocated) {
+      process.stdout.write('Role: separate Codex node on the same computer; DSH keeps its own config and node identity.\n');
+      process.stdout.write(`UDP discovery port shared with DSH: ${config.discoveryPort}\n`);
+      process.stdout.write(`Detected DSH config: ${dshEndpoint.configPath}\n`);
+      process.stdout.write(`Codex → DSH pairing target: 127.0.0.1:${dshEndpoint.port}\n`);
+    }
+    const next = ['Next:'];
+    if (colocated) {
+      next.push(`  node ${cliQuote(BIN_PATH)} codex-snippet --co-located`);
+      next.push(`  node ${cliQuote(BIN_PATH)} serve --co-located`);
+      next.push('');
+      next.push('After adding the snippet and restarting Codex, pair the two local nodes once:');
+      next.push('  - In DSH, ask for a lan_bridge_peers pairing_code.');
+      next.push(`  - Then in Codex, call lan_bridge_peers pair with target=127.0.0.1:${dshEndpoint.port} and that code.`);
+      next.push(`    (Or, while the Codex MCP is running: node ${cliQuote(BIN_PATH)} pair 127.0.0.1:${dshEndpoint.port} --code <code> --co-located)`);
+      next.push('  - If DSH uses a different TCP port later, re-run init --co-located --force or edit the co-located config.');
+    } else {
+      next.push(`  node ${cliQuote(BIN_PATH)} codex-snippet --config ${cliQuote(config.configPath)}`);
+      next.push(`  node ${cliQuote(BIN_PATH)} serve --config ${cliQuote(config.configPath)}`);
+    }
+    next.push('');
+    process.stdout.write(next.join('\n'));
     return;
   }
 
   if (command === 'serve') {
-    await startServe(options);
+    await startServe(target);
     return;
   }
 
   if (command === 'mcp') {
-    await runMcpServer({ configPath: option(options, 'config', undefined) });
+    await runMcpServer({ configPath });
     return;
   }
 
   if (command === 'codex-snippet') {
-    const configPath = path.resolve(option(options, 'config', undefined) ?? defaultConfigPath());
     const nodePath = process.execPath;
     const snippet = [
       '# Add this to Codex config.toml (Windows: %USERPROFILE%\\.codex\\config.toml; macOS: ~/.codex/config.toml)',
       '# and restart Codex. The MCP process starts the LAN bridge automatically while Codex is open.',
+      ...(colocated
+        ? [`# Co-located Codex node on this computer; separate config: ${configPath}`]
+        : []),
       '[mcp_servers.lan_bridge]',
       `command = ${tomlString(nodePath)}`,
-      `args = [${tomlString(BIN_PATH)}, "mcp", "--config", ${tomlString(configPath)}]`,
+      colocated
+        ? `args = [${tomlString(BIN_PATH)}, "mcp", "--co-located"]`
+        : `args = [${tomlString(BIN_PATH)}, "mcp", "--config", ${tomlString(configPath)}]`,
       '',
     ].join('\n');
     process.stdout.write(snippet);
@@ -311,6 +423,28 @@ async function main() {
     const id = requireValue(positionals[1], 'fetch needs a published file id');
     const result = await executeLanTool(makeClient(options), 'lan_bridge_files', { action: 'fetch', peer, id });
     printToolResult(result, json);
+    return;
+  }
+
+  if (command === 'autorun') {
+    const action = positionals[0] ?? 'status';
+    if (!['status', 'on', 'off'].includes(action)) {
+      throw new Error(`Unknown autorun action "${action}". Use "autorun [status|on|off]".`);
+    }
+    const client = makeClient(options);
+    try {
+      const payload = action === 'status'
+        ? await client.get('/autorun')
+        : await client.post('/autorun', { enabled: action === 'on' });
+      printAutoRunStatus(payload.autoRun, json);
+    } catch (error) {
+      if (error instanceof BridgeError && (error.status === 404 || error.code === 'NOT_FOUND')) {
+        throw new Error(
+          'This local bridge does not expose automatic inbox handling. It is available only while the LAN bridge runs inside the DSH plugin (the embedded DSH bridge), not in a standalone serve/MCP process.',
+        );
+      }
+      throw error;
+    }
     return;
   }
 
