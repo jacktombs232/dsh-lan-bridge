@@ -1,0 +1,6 @@
+{
+  "status": "failed",
+  "reason": "本机默认 Codex CLI 模型 gpt-6.1-sol 被账户服务拒绝；真实模型执行尚未通过。",
+  "fileCreated": false,
+  "failureReturnedToSender": true
+}

@@ -1,0 +1,5 @@
+{
+  "status": "failed",
+  "model": "gpt-6.3-astra",
+  "error": "codex exec 退出码 1：本机配置的 Codex 模型不可用，请为 codexWorker.model 选择账户可用模型"
+}
